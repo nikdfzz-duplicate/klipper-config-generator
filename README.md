@@ -12,7 +12,7 @@ The generator includes:
 - English, German, and Greek interface labels
 - Direct `printer.cfg` download
 
-Open the (https://nikdfzz-duplicate.github.io/klipper-config-generator/) or run it locally by opening `index.html`.
+Open the [live app](https://nikdfzz-duplicate.github.io/klipper-config-generator/) or run it locally by opening `index.html`.
 
 ## Pin and configuration verification
 
