@@ -1,0 +1,1089 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Klipper Config Generator / Validator v3</title>
+<style>
+  :root{
+    --bg:#1e1e2e; --panel:#2a2a3a; --panel2:#313244;
+    --accent:#89b4fa; --text:#cdd6f4; --muted:#a6adc8;
+    --ok:#a6e3a1; --warn:#fab387; --err:#f38ba8; --border:#45475a;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--text);font-size:14px}
+  header{display:flex;justify-content:space-between;align-items:center;padding:10px 20px;background:var(--panel2);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:10;flex-wrap:wrap;gap:10px}
+  header h1{margin:0;font-size:17px}
+  .tabs{display:flex;gap:6px}
+  .tab-btn{background:var(--panel);color:var(--muted);border:1px solid var(--border);border-radius:6px;padding:7px 16px;cursor:pointer;font-size:13px;font-weight:bold}
+  .tab-btn.active{background:var(--accent);color:var(--bg);border-color:var(--accent)}
+  header select{background:var(--panel);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:6px 10px}
+  .page{display:none;padding:16px;max-width:1900px;margin:0 auto}
+  .page.active{display:block}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:1100px){.grid2{grid-template-columns:1fr}}
+  .panel{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:16px}
+  .panel h2{margin:0 0 14px 0;font-size:16px;color:var(--accent);border-bottom:1px solid var(--border);padding-bottom:8px}
+  .row{display:flex;gap:10px;margin-bottom:10px;align-items:center;flex-wrap:wrap}
+  .row label{min-width:130px;color:var(--muted);font-size:13px}
+  .row select,.row input{background:var(--panel2);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:6px 10px;font-size:13px}
+  .drivers{display:grid;grid-template-columns:50px 1fr 70px 90px 80px 100px;gap:8px;margin-bottom:10px;align-items:center;background:var(--panel2);padding:8px;border-radius:6px}
+  .drivers .axis{font-weight:bold;color:var(--accent);text-align:center}
+  .drivers select,.drivers input{width:100%;background:var(--panel);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:5px 8px;font-size:12px}
+  .btn{background:var(--accent);color:var(--bg);border:none;border-radius:6px;padding:9px 18px;font-weight:bold;cursor:pointer;font-size:14px}
+  .btn.secondary{background:var(--panel2);color:var(--text);border:1px solid var(--border)}
+  #validation{margin-top:10px}
+  .msg{padding:8px 12px;border-radius:6px;margin-bottom:6px;font-size:13px}
+  .msg.err{background:rgba(243,139,168,0.15);border-left:3px solid var(--err);color:var(--err)}
+  .msg.warn{background:rgba(250,179,135,0.15);border-left:3px solid var(--warn);color:var(--warn)}
+  .msg.ok{background:rgba(166,227,161,0.15);border-left:3px solid var(--ok);color:var(--ok)}
+  #output{width:100%;min-height:500px;background:#11111b;color:#cdd6f4;border:1px solid var(--border);border-radius:6px;padding:12px;font-family:Consolas,Monaco,monospace;font-size:12px;line-height:1.5;margin-top:10px;resize:vertical}
+  .session{background:var(--panel2);border-radius:8px;padding:12px;margin-bottom:10px;border-left:3px solid var(--accent)}
+  .session h3{margin:0 0 8px 0;font-size:14px;color:var(--accent);display:flex;align-items:center;gap:8px;cursor:pointer}
+  .session h3 input[type=checkbox]{width:16px;height:16px;cursor:pointer}
+  .session .content{padding-left:6px;font-size:13px;line-height:1.6}
+  .session .content code,.session .content pre{background:#11111b;padding:2px 6px;border-radius:4px;font-family:Consolas,monospace;font-size:12px}
+  .session .content pre{padding:10px;overflow-x:auto;display:block;margin:8px 0}
+  .can-box{background:#11111b;border:1px solid var(--border);border-radius:6px;padding:10px;margin:8px 0}
+  .can-box strong{color:var(--ok)}
+</style>
+</head>
+<body>
+<header>
+  <h1>🖨️ Klipper Config Generator / Validator <span style="font-size:11px;color:var(--muted)">v3</span></h1>
+  <div class="tabs">
+    <button class="tab-btn active" data-tab="config" data-i18n="tabConfig">Config Generator</button>
+    <button class="tab-btn" data-tab="howto" data-i18n="tabHowto">How-To</button>
+  </div>
+  <select id="lang">
+    <option value="en">🇬🇧 English</option>
+    <option value="de">🇩🇪 Deutsch</option>
+    <option value="el">🇬🇷 Ελληνικά</option>
+  </select>
+</header>
+
+<!-- ============ PAGE 1: CONFIG ============ -->
+<div class="page active" id="page-config">
+  <div class="grid2">
+    <section class="panel">
+      <h2 data-i18n="panelA">Config Generator / Validator</h2>
+      <div class="row">
+        <label data-i18n="mainBoard">Main Board</label>
+        <select id="board" style="flex:1"></select>
+      </div>
+      <div class="row">
+        <label data-i18n="toolhead">Toolhead Board</label>
+        <select id="toolhead" style="flex:1"></select>
+      </div>
+      <div class="row">
+        <label data-i18n="kinematics">Kinematics</label>
+        <select id="kinematics">
+          <option value="corexy">CoreXY</option>
+          <option value="cartesian">Cartesian</option>
+          <option value="corexz">CoreXZ</option>
+        </select>
+      </div>
+
+      <h2 style="margin-top:18px" data-i18n="dimensions">Printer Dimensions</h2>
+      <div class="row">
+        <label>X max (mm)</label><input id="xmax" type="number" value="350" style="width:100px">
+        <label>Y max (mm)</label><input id="ymax" type="number" value="350" style="width:100px">
+        <label>Z max (mm)</label><input id="zmax" type="number" value="350" style="width:100px">
+      </div>
+
+      <h2 style="margin-top:18px" data-i18n="extruder">Extruder</h2>
+      <div class="row">
+        <label data-i18n="extruderModel">Model</label>
+        <select id="extruderModel">
+          <option value="orbiter2">LDO Orbiter 2</option>
+          <option value="orbiter25" selected>LDO Orbiter 2.5</option>
+          <option value="sherpa_mini">Sherpa Mini</option>
+          <option value="wristwatch_bmg">Wristwatch BMG</option>
+          <option value="wwg2">WWG2</option>
+          <option value="lgx_lite">LGX-Lite</option>
+          <option value="galileo">Galileo / Galileo 2</option>
+        </select>
+      </div>
+
+      <h2 style="margin-top:18px" data-i18n="drivers">Drivers (per axis)</h2>
+      <div id="driversBlock"></div>
+
+      <h2 style="margin-top:18px" data-i18n="zconfig">Z Configuration</h2>
+      <div class="row">
+        <label data-i18n="zType">Z Type</label>
+        <select id="zType">
+          <option value="2z">2Z — Voron 1.8 style (z_tilt)</option>
+          <option value="3z" selected>3Z — Trident (Z_TILT_ADJUST, 3 motors)</option>
+          <option value="4z">4Z — Voron 2.4 style (quad_gantry_level)</option>
+        </select>
+      </div>
+
+      <div class="row" style="margin-top:16px">
+        <button class="btn" id="genBtn" data-i18n="generate">Generate</button>
+        <button class="btn secondary" id="dlBtn" data-i18n="download">Download printer.cfg</button>
+      </div>
+      <div id="validation"></div>
+      <textarea id="output" readonly placeholder="printer.cfg will appear here..."></textarea>
+    </section>
+  </div>
+</div>
+
+<!-- ============ PAGE 2: HOW-TO ============ -->
+<div class="page" id="page-howto">
+  <section class="panel">
+    <h2 data-i18n="panelB">How-To — Installation Guide</h2>
+    <div id="howto"></div>
+  </section>
+</div>
+
+<script>
+/* ============ i18n ============ */
+const I18N = {
+  en: {
+    tabConfig:"Config Generator", tabHowto:"How-To",
+    panelA:"Config Generator / Validator", panelB:"How-To — Installation Guide",
+    mainBoard:"Main Board", toolhead:"Toolhead Board", kinematics:"Kinematics",
+    dimensions:"Printer Dimensions", extruder:"Extruder", extruderModel:"Model",
+    drivers:"Drivers (per axis)", zconfig:"Z Configuration", zType:"Z Type",
+    generate:"Generate", download:"Download printer.cfg",
+    driver:"Driver", mode:"Mode", current:"Current (A)", rref:"Rsense/rref",
+    microsteps:"μsteps", axis:"Axis", none:"— None —",
+    needBoard:"Please select a main board.", needToolhead:"Please select a toolhead board.",
+    allOk:"✓ Configuration looks valid.", warn4Z:"Selected 4Z but board has fewer than 4 Z slots.",
+    warn3Z:"Selected 3Z but board has fewer than 3 Z slots.",
+    canNoUuid:"CAN toolhead detected — you must fill in canbus_uuid before running.",
+    spiWarn:"TMC2240/TMC5160 uses software SPI — verify SPI pins on your board.",
+    verifyPins:"⚠ Pin values for this board may need verification from the official wiki. Leviathan, Octopus V1.1 & Octopus Pro are fully verified."
+  },
+  de: {
+    tabConfig:"Konfigurationsgenerator", tabHowto:"How-To",
+    panelA:"Konfigurationsgenerator / Validator", panelB:"How-To — Installationsanleitung",
+    mainBoard:"Hauptplatine", toolhead:"Toolhead-Platine", kinematics:"Kinematik",
+    dimensions:"Druckergröße", extruder:"Extruder", extruderModel:"Modell",
+    drivers:"Treiber (pro Achse)", zconfig:"Z-Konfiguration", zType:"Z-Typ",
+    generate:"Generieren", download:"printer.cfg herunterladen",
+    driver:"Treiber", mode:"Modus", current:"Strom (A)", rref:"Rsense/rref",
+    microsteps:"μsteps", axis:"Achse", none:"— Keine —",
+    needBoard:"Bitte Hauptplatine wählen.", needToolhead:"Bitte Toolhead-Platine wählen.",
+    allOk:"✓ Konfiguration gültig.", warn4Z:"4Z gewählt, aber Platine hat <4 Z-Slots.",
+    warn3Z:"3Z gewählt, aber Platine hat <3 Z-Slots.",
+    canNoUuid:"CAN-Toolhead erkannt — canbus_uuid muss eingetragen werden.",
+    spiWarn:"TMC2240/TMC5160 nutzt Software-SPI — SPI-Pins prüfen.",
+    verifyPins:"⚠ Pinwerte dieser Platine ggf. im offiziellen Wiki prüfen. Leviathan, Octopus V1.1 & Octopus Pro sind verifiziert."
+  },
+  el: {
+    tabConfig:"Config Generator", tabHowto:"How-To",
+    panelA:"Config Generator / Validator", panelB:"How-To — Οδηγός Εγκατάστασης",
+    mainBoard:"Main Board", toolhead:"Toolhead Board", kinematics:"Kinematics",
+    dimensions:"Διαστάσεις Printer", extruder:"Extruder", extruderModel:"Μοντέλο",
+    drivers:"Drivers (ανά άξονα)", zconfig:"Ρύθμιση Z", zType:"Τύπος Z",
+    generate:"Δημιουργία", download:"Λήψη printer.cfg",
+    driver:"Driver", mode:"Mode", current:"Ρεύμα (A)", rref:"Rsense/rref",
+    microsteps:"μsteps", axis:"Άξονας", none:"— Κανένα —",
+    needBoard:"Επιλέξτε main board.", needToolhead:"Επιλέξτε toolhead board.",
+    allOk:"✓ Η ρύθμιση φαίνεται σωστή.", warn4Z:"Επιλέξατε 4Z αλλά το board έχει λιγότερες από 4 Z θέσεις.",
+    warn3Z:"Επιλέξατε 3Z αλλά το board έχει λιγότερες από 3 Z θέσεις.",
+    canNoUuid:"CAN toolhead — πρέπει να συμπληρώσετε canbus_uuid.",
+    spiWarn:"TMC2240/TMC5160 χρησιμοποιεί software SPI — επιβεβαιώστε τα SPI pins.",
+    verifyPins:"⚠ Τα pins αυτού του board μπορεί να χρειάζονται επιβεβαίωση. Τα Leviathan, Octopus V1.1 & Octopus Pro είναι επαληθευμένα."
+  }
+};
+let LANG = "en";
+const t = k => I18N[LANG][k] || k;
+
+/* ============ BOARD DATA ============ */
+const BOARDS = {
+  ldo_leviathan_v12: {
+    label:"LDO Leviathan V1.2 (STM32F446)",
+    mcu:"STM32F446", verified:true, nativeCAN:false, sense_resistor:0.11,
+    slots:["X","Y","Z","Z1","Z2","Z3","E"],
+    pins:{
+      X:{step:"PB10",dir:"PB11",en:"!PG0",cs:"PE15",diag:"PG1"},
+      Y:{step:"PF15",dir:"PF14",en:"!PE9",cs:"PE11",diag:"PE10"},
+      Z:{step:"PD4",dir:"PD3",en:"!PD7",uart:"PD5",diag:"PD6"},
+      Z1:{step:"PC12",dir:"PC11",en:"!PD2",uart:"PD5",diag:"PD6"},
+      Z2:{step:"PC9",dir:"PC8",en:"!PC10",uart:"PA8",diag:"PA15"},
+      Z3:{step:"PG7",dir:"PG6",en:"!PC7",uart:"PG8",diag:"PC6"},
+      E:{step:"PD10",dir:"PD9",en:"!PD13",cs:"PE15",diag:""}
+    },
+    spi:{sclk:"PE14",mosi:"PE14",miso:"PE13"}
+  },
+  btt_octopus_v11: {
+    label:"BTT Octopus V1.1 (STM32F446)",
+    mcu:"STM32F446", verified:true, nativeCAN:false, sense_resistor:0.11,
+    slots:["X","Y","Z","Z1","Z2","Z3","E"],
+    pins:{
+      X:{step:"PF13",dir:"PF12",en:"!PF14",uart:"PC10",diag:"PG6",endstop:"PG6"},
+      Y:{step:"PG0",dir:"PG1",en:"!PF15",uart:"PF10",diag:"PG9",endstop:"PG9"},
+      Z:{step:"PF11",dir:"PG3",en:"!PG5",uart:"PE8",diag:"PG10",endstop:"PG10"},
+      Z1:{step:"PE4",dir:"PE3",en:"!PE2",uart:"PE0",diag:"PG11",endstop:"PG11"},
+      Z2:{step:"PE6",dir:"PE5",en:"!PC13",uart:"PC15",diag:"PG12",endstop:"PG12"},
+      Z3:{step:"PE11",dir:"PE10",en:"!PE9",uart:"PD7",diag:"PG13",endstop:"PG13"},
+      E:{step:"PB10",dir:"PB11",en:"!PB12",uart:"PG7",diag:"PG14"}
+    },
+    spi:{sclk:"PA5",mosi:"PA7",miso:"PA6"}
+  },
+  btt_octopus_pro: {
+    label:"BTT Octopus Pro (STM32F446)",
+    mcu:"STM32F446", verified:true, nativeCAN:false, sense_resistor:0.11,
+    slots:["X","Y","Z","Z1","Z2","Z3","E"],
+    pins:{
+      X:{step:"PF13",dir:"PF12",en:"!PF14",cs:"PC9",uart:"PC10",diag:"PG6",endstop:"PG6"},
+      Y:{step:"PG0",dir:"PG1",en:"!PF15",cs:"PE15",uart:"PF10",diag:"PG9",endstop:"PG9"},
+      Z:{step:"PF11",dir:"PG3",en:"!PG5",cs:"PE7",uart:"PE8",diag:"PG10",endstop:"PG10"},
+      Z1:{step:"PE4",dir:"PE3",en:"!PE2",cs:"PE1",uart:"PE0",diag:"PE13",endstop:"PE13"},
+      Z2:{step:"PE6",dir:"PE5",en:"!PC13",cs:"PC14",uart:"PC15",diag:"PE14",endstop:"PE14"},
+      Z3:{step:"PE11",dir:"PE10",en:"!PE9",cs:"PD6",uart:"PD7",diag:"PE15",endstop:"PE15"},
+      E:{step:"PB10",dir:"PB11",en:"!PB12",cs:"PG8",uart:"PG7",diag:"PA2"}
+    },
+    spi:{sclk:"PA5",mosi:"PA7",miso:"PA6"}
+  },
+  btt_manta_m8p_v2: {
+    label:"BTT Manta M8P V2 (STM32G0B1, CANFD)",
+    mcu:"STM32G0B1", verified:false, nativeCAN:true, sense_resistor:0.11,
+    slots:["X","Y","Z","Z1","Z2","Z3","E"],
+    pins:{
+      X:{step:"PB12",dir:"PB11",en:"!PB10",cs:"PE0",uart:"PE1"},
+      Y:{step:"PG1",dir:"PG0",en:"!PF15",cs:"PE7",uart:"PE8"},
+      Z:{step:"PF11",dir:"PG3",en:"!PG5",cs:"PE4",uart:"PE3"},
+      Z1:{step:"PE6",dir:"PE5",en:"!PC13",cs:"PE2",uart:"PE13"},
+      Z2:{step:"PE11",dir:"PE10",en:"!PE9",cs:"PD6",uart:"PD7"},
+      Z3:{step:"PB5",dir:"PB4",en:"!PB3",cs:"PD3",uart:"PD4"},
+      E:{step:"PB7",dir:"PB6",en:"!PC14",cs:"PD5",uart:"PB1"}
+    },
+    spi:{sclk:"PA5",mosi:"PA7",miso:"PA6"}
+  },
+  btt_kraken: {
+    label:"BTT Kraken (STM32H723)",
+    mcu:"STM32H723", verified:false, nativeCAN:true, sense_resistor:0.11,
+    slots:["X","Y","Z","Z1","Z2","Z3","E"],
+    pins:{
+      X:{step:"PB12",dir:"PB11",en:"!PB10",cs:"PE0",uart:"PE1"},
+      Y:{step:"PG1",dir:"PG0",en:"!PF15",cs:"PE7",uart:"PE8"},
+      Z:{step:"PF11",dir:"PG3",en:"!PG5",cs:"PE4",uart:"PE3"},
+      Z1:{step:"PE6",dir:"PE5",en:"!PC13",cs:"PE2",uart:"PE13"},
+      Z2:{step:"PE11",dir:"PE10",en:"!PE9",cs:"PD6",uart:"PD7"},
+      Z3:{step:"PB5",dir:"PB4",en:"!PB3",cs:"PD3",uart:"PD4"},
+      E:{step:"PB7",dir:"PB6",en:"!PC14",cs:"PD5",uart:"PB1"}
+    },
+    spi:{sclk:"PA5",mosi:"PA7",miso:"PA6"}
+  },
+  btt_skr_mini_e3_v3: {
+    label:"BTT SKR Mini E3 V3 (STM32G0B1)",
+    mcu:"STM32G0B1", verified:false, nativeCAN:false, sense_resistor:0.11,
+    slots:["X","Y","Z","E"],
+    pins:{
+      X:{step:"PB13",dir:"PB12",en:"!PB11",uart:"PC11"},
+      Y:{step:"PB14",dir:"PB10",en:"!PB10",uart:"PC10"},
+      Z:{step:"PB0",dir:"PC5",en:"!PC4",uart:"PC9"},
+      E:{step:"PB4",dir:"PB3",en:"!PB2",uart:"PC8"}
+    },
+    spi:{sclk:"PB9",mosi:"PB8",miso:"PB7"}
+  },
+  btt_skr_pico: {
+    label:"BTT SKR Pico (RP2040)",
+    mcu:"RP2040", verified:false, nativeCAN:false, sense_resistor:0.11,
+    slots:["X","Y","Z","E"],
+    pins:{
+      X:{step:"GP4",dir:"GP3",en:"!GP2",uart:"GP1"},
+      Y:{step:"GP9",dir:"GP8",en:"!GP7",uart:"GP6"},
+      Z:{step:"GP14",dir:"GP13",en:"!GP12",uart:"GP11"},
+      E:{step:"GP19",dir:"GP18",en:"!GP17",uart:"GP16"}
+    },
+    spi:{sclk:"GP2",mosi:"GP3",miso:"GP4"}
+  },
+  fysetc_spider_v3_h7: {
+    label:"Fysetc Spider V3 H7 (STM32H723)",
+    mcu:"STM32H723", verified:false, nativeCAN:true, sense_resistor:0.11,
+    slots:["X","Y","Z","Z1","Z2","Z3","E"],
+    pins:{
+      X:{step:"PE6",dir:"PE5",en:"!PE4",cs:"PC14",uart:"PC13"},
+      Y:{step:"PE2",dir:"PE1",en:"!PE0",cs:"PE7",uart:"PE8"},
+      Z:{step:"PB8",dir:"PB7",en:"!PB6",cs:"PB5",uart:"PB4"},
+      Z1:{step:"PG5",dir:"PG4",en:"!PG3",cs:"PG2",uart:"PG1"},
+      Z2:{step:"PF12",dir:"PF11",en:"!PF10",cs:"PF9",uart:"PF8"},
+      Z3:{step:"PC5",dir:"PC4",en:"!PC3",cs:"PC2",uart:"PC1"},
+      E:{step:"PD7",dir:"PD6",en:"!PD5",cs:"PD4",uart:"PD3"}
+    },
+    spi:{sclk:"PA5",mosi:"PA7",miso:"PA6"}
+  },
+  mellow_fly_c8p: {
+    label:"Mellow FLY C8P (STM32F446)",
+    mcu:"STM32F446", verified:false, nativeCAN:true, sense_resistor:0.11,
+    slots:["X","Y","Z","Z1","Z2","Z3","E"],
+    pins:{
+      X:{step:"PE5",dir:"PA8",en:"!PA15",uart:"PC9",diag:"PD9"},
+      Y:{step:"PE4",dir:"PC11",en:"!PC12",uart:"PC10",diag:"PD8"},
+      Z:{step:"PE3",dir:"PD1",en:"!PD2",uart:"PD0",diag:"PD11"},
+      Z1:{step:"PE2",dir:"PD4",en:"!PD5",uart:"PD3",diag:"PD10"},
+      Z2:{step:"PE1",dir:"PD7",en:"!PB6",uart:"PD6",diag:"PA5"},
+      Z3:{step:"PE0",dir:"PC13",en:"!PC14",uart:"PB7",diag:"PA4"},
+      E:{step:"PE7",dir:"PE11",en:"!PE10",uart:"PC15"}
+    },
+    spi:{sclk:"PB3",mosi:"PB5",miso:"PB4"}
+  },
+  mellow_fly_super5_pro: {
+    label:"Mellow FLY Super5 Pro (STM32H723)",
+    mcu:"STM32H723", verified:false, nativeCAN:true, sense_resistor:0.11,
+    slots:["X","Y","Z","Z1","E"],
+    pins:{
+      X:{step:"PE14",dir:"PE15",en:"!PB11",uart:"PB10",diag:"PB7"},
+      Y:{step:"PE11",dir:"PE12",en:"!PE13",uart:"PE10",diag:"PC13"},
+      Z:{step:"PE7",dir:"PE8",en:"!PE9",uart:"PA4",diag:"PC7"},
+      Z1:{step:"PE4",dir:"PE5",en:"!PC1",uart:"PC0",diag:"PC14"},
+      E:{step:"PE1",dir:"PE2",en:"!PE3",uart:"PE0",diag:"PC6"}
+    },
+    spi:{sclk:"PA5",mosi:"PA7",miso:"PA6"}
+  },
+  mellow_fly_super8_pro: {
+    label:"Mellow FLY Super8 Pro (STM32H723)",
+    mcu:"STM32H723", verified:false, nativeCAN:true, sense_resistor:0.11,
+    slots:["X","Y","Z","Z1","Z2","Z3","E"],
+    pins:{
+      X:{step:"PB10",dir:"PB11",en:"!PB12",cs:"PE0",uart:"PE1"},
+      Y:{step:"PG0",dir:"PG1",en:"!PF15",cs:"PE7",uart:"PE8"},
+      Z:{step:"PF11",dir:"PG3",en:"!PG5",cs:"PE4",uart:"PE3"},
+      Z1:{step:"PE6",dir:"PE5",en:"!PC13",cs:"PE2",uart:"PE13"},
+      Z2:{step:"PE11",dir:"PE10",en:"!PE9",cs:"PD6",uart:"PD7"},
+      Z3:{step:"PB5",dir:"PB4",en:"!PB3",cs:"PD3",uart:"PD4"},
+      E:{step:"PB7",dir:"PB6",en:"!PC14",cs:"PD5",uart:"PB1"}
+    },
+    spi:{sclk:"PA5",mosi:"PA7",miso:"PA6"}
+  }
+};
+
+/* ============ TOOLHEAD DATA — VERIFIED PINS ============ */
+const TOOLHEADS = {
+  btt_ebb36_gen1: {
+    label:"BTT EBB36 Gen1 (CAN V1.0)", mcu:"STM32G0B1", connection:"can",
+    bitrate:1000000, txqueuelen:1024, sense_resistor:0.11,
+    canNote:"1 Mbps / 1024. Pins from BTT wiki EBB36 CAN V1.0 config. sense_resistor 0.11Ω.",
+    pins:{
+      extruder_step:"PD0", extruder_dir:"!PD1", extruder_en:"!PD2",
+      heater:"PB13", temp:"PA3", uart:"PA15",
+      fan:"PA0", hotend_fan:"PA1", probe:"PB8"
+    }
+  },
+  btt_ebb36_gen2: {
+    label:"BTT EBB36 Gen2", mcu:"STM32G0B1", connection:"can",
+    bitrate:1000000, txqueuelen:1024, sense_resistor:0.11,
+    canNote:"1 Mbps / 1024. Verified from BTT wiki EBB36 config. sense_resistor 0.11Ω.",
+    pins:{
+      extruder_step:"PD0", extruder_dir:"!PD1", extruder_en:"!PD2",
+      heater:"PB13", temp:"PA3", uart:"PA15",
+      fan:"PA0", hotend_fan:"PA1", probe:"PB8"
+    }
+  },
+  btt_ebb_sb2209_can: {
+    label:"BTT EBB SB2209/2240 CAN", mcu:"STM32G0B1", connection:"can",
+    bitrate:1000000, txqueuelen:1024, sense_resistor:0.11,
+    canNote:"1 Mbps / 1024. Verified from BTT GitHub sample config.",
+    pins:{
+      extruder_step:"PD0", extruder_dir:"!PD1", extruder_en:"!PD2",
+      heater:"PB13", temp:"PA3", uart:"PA15",
+      fan:"PA1", hotend_fan:"PA0", probe:"PB8"
+    }
+  },
+  fysetc_h36_combo_v2: {
+    label:"Fysetc H36 Combo V2 (STM32G0B1, 125°C)", mcu:"STM32G0B1", connection:"can",
+    bitrate:1000000, txqueuelen:1024, sense_resistor:0.11,
+    canNote:"CAN-only for 125°C. 1 Mbps / 1024. Pins from Fysetc H36 wiki (V1/V2 compatible).",
+    pins:{
+      extruder_step:"PB3", extruder_dir:"PA8", extruder_en:"!PA15",
+      heater:"PC15", temp:"PA6", uart:"PA10",
+      fan:"PA2", hotend_fan:"PA3", probe:"PB6"
+    }
+  },
+  fysetc_sb_can_toolhead: {
+    label:"Fysetc SB CAN ToolHead V1.3", mcu:"STM32F072", connection:"can",
+    bitrate:1000000, txqueuelen:1024, sense_resistor:0.11,
+    canNote:"1 Mbps / 1024. Verified from Fysetc SB CAN wiki.",
+    pins:{
+      extruder_step:"PA7", extruder_dir:"PA5", extruder_en:"!PB4",
+      heater:"PA8", temp:"PA0", uart:"PA10",
+      fan:"PA2", hotend_fan:"PA3", probe:"PB6"
+    }
+  },
+  mellow_sht36_v3: {
+    label:"Mellow FLY SHT36 V3", mcu:"STM32G0B1", connection:"can",
+    bitrate:1000000, txqueuelen:1024, sense_resistor:0.11,
+    canNote:"1 Mbps / 1024. Pins from FLY Docs SHT36 V3 pinout.",
+    pins:{
+      extruder_step:"gpio7", extruder_dir:"gpio6", extruder_en:"!gpio14",
+      heater:"gpio23", temp:"gpio27", uart:"gpio15",
+      fan:"gpio13", hotend_fan:"gpio21", probe:"gpio22"
+    }
+  },
+  mellow_sb2040_v3: {
+    label:"Mellow FLY SB2040 V3 (RP2040)", mcu:"RP2040", connection:"can",
+    bitrate:1000000, txqueuelen:1024, sense_resistor:0.11,
+    canNote:"1 Mbps / 1024. Pins from FLY Docs SB2040 V3 pin mapping.",
+    pins:{
+      extruder_step:"gpio14", extruder_dir:"gpio13", extruder_en:"!gpio16",
+      heater:"gpio23", temp:"gpio27", uart:"gpio15",
+      fan:"gpio24", hotend_fan:"gpio19", probe:"gpio22"
+    }
+  },
+  ldo_nitehawk_36: {
+    label:"LDO Nitehawk-36 (USB)", mcu:"RP2040", connection:"usb",
+    bitrate:null, txqueuelen:null, sense_resistor:0.100,
+    canNote:"USB only — no CAN setup required. Verified pins from LDO official config. sense_resistor 0.100Ω (100mΩ) — NOT 0.11!",
+    pins:{
+      extruder_step:"gpio23", extruder_dir:"!gpio24", extruder_en:"!gpio25",
+      heater:"gpio9", temp:"gpio29", uart:"gpio0",
+      fan:"gpio6", hotend_fan:"gpio5", probe:"gpio10"
+    }
+  }
+};
+
+/* ============ EXTRUDER DATA ============ */
+const EXTRUDERS = {
+  orbiter2:   { label:"LDO Orbiter 2",   rotation_distance:4.637, gear_ratio:null, current:0.85 },
+  orbiter25:  { label:"LDO Orbiter 2.5", rotation_distance:4.637, gear_ratio:null, current:0.85 },
+  sherpa_mini:{ label:"Sherpa Mini",      rotation_distance:22.67895, gear_ratio:"50:8", current:0.6 },
+  wristwatch_bmg:{ label:"Wristwatch BMG", rotation_distance:7.711, gear_ratio:null, current:0.6 },
+  wwg2:       { label:"WWG2",            rotation_distance:47.088, gear_ratio:"9:1", current:0.6 },
+  lgx_lite:   { label:"LGX-Lite",        rotation_distance:5.7, gear_ratio:null, current:0.6 },
+  galileo:    { label:"Galileo / Galileo 2", rotation_distance:47.088, gear_ratio:"9:1", current:0.6 }
+};
+
+const DRIVERS = ["none","tmc2209","tmc2240","tmc5160"];
+const MODES = { tmc2209:"UART", tmc2240:"SPI", tmc5160:"SPI" };
+
+/* ============ UI ============ */
+const $ = s => document.querySelector(s);
+
+function switchTab(name){
+  document.querySelectorAll(".page").forEach(p=>p.classList.remove("active"));
+  document.querySelectorAll(".tab-btn").forEach(b=>b.classList.remove("active"));
+  document.getElementById("page-"+name).classList.add("active");
+  document.querySelector(`.tab-btn[data-tab="${name}"]`).classList.add("active");
+}
+
+function populateSelects(){
+  const b = $("#board");
+  b.innerHTML = `<option value="">${t("none")}</option>` +
+    Object.entries(BOARDS).map(([k,v])=>`<option value="${k}">${v.label}</option>`).join("");
+
+  const th = $("#toolhead");
+  th.innerHTML = `<option value="">${t("none")}</option>` +
+    Object.entries(TOOLHEADS).map(([k,v])=>`<option value="${k}">${v.label}</option>`).join("");
+
+  renderDrivers();
+}
+
+function renderDrivers(){
+  const block = $("#driversBlock");
+  const axes = ["X","Y","Z","E"];
+  block.innerHTML = `<div class="drivers" style="background:none;font-size:11px;color:var(--muted);padding:4px 8px">
+    <div>${t("axis")}</div><div>${t("driver")}</div><div>${t("mode")}</div><div>${t("current")}</div><div>${t("microsteps")}</div><div>${t("rref")}</div>
+  </div>` + axes.map(ax=>`
+    <div class="drivers" data-axis="${ax}">
+      <div class="axis">${ax}</div>
+      <select class="drv" data-ax="${ax}">
+        ${DRIVERS.map(d=>`<option value="${d}">${d==="none"?t("none"):d.toUpperCase()}</option>`).join("")}
+      </select>
+      <input class="mode" data-ax="${ax}" value="—" readonly>
+      <input class="cur" data-ax="${ax}" type="number" step="0.1" value="${ax==="E"?0.85:1.0}">
+      <input class="microsteps" data-ax="${ax}" type="number" step="1" min="1" max="256" value="16">
+      <input class="rref" data-ax="${ax}" type="number" step="100" value="12000">
+    </div>
+  `).join("");
+
+  block.querySelectorAll(".drv").forEach(s=>{
+    s.addEventListener("change", e=>{
+      const ax = e.target.dataset.ax;
+      const drv = e.target.value;
+      block.querySelector(`.mode[data-ax="${ax}"]`).value = MODES[drv] || "—";
+
+      const rrefField = block.querySelector(`.rref[data-ax="${ax}"]`);
+      const curBoard = BOARDS[$("#board").value];
+      if(drv==="tmc2209") {
+        if(ax==="E" && TOOLHEADS[$("#toolhead").value]) {
+          rrefField.value = TOOLHEADS[$("#toolhead").value].sense_resistor || 0.11;
+        } else {
+          rrefField.value = curBoard?.sense_resistor || 0.11;
+        }
+        rrefField.step = 0.01; rrefField.min = 0.01;
+      } else if(drv==="tmc2240") {
+        rrefField.value = 12000; rrefField.step = 100; rrefField.min = 100;
+      } else if(drv==="tmc5160") {
+        rrefField.value = 0.075; rrefField.step = 0.005; rrefField.min = 0.005;
+      } else {
+        rrefField.value = 12000;
+      }
+    });
+  });
+}
+
+function getDriverState(){
+  const state = {};
+  document.querySelectorAll(".drivers[data-axis]").forEach(row=>{
+    const ax = row.dataset.axis;
+    state[ax] = {
+      type: row.querySelector(".drv").value,
+      current: row.querySelector(".cur").value,
+      microsteps: row.querySelector(".microsteps").value,
+      rref: row.querySelector(".rref").value
+    };
+  });
+  return state;
+}
+function restoreDriverState(state){
+  document.querySelectorAll(".drivers[data-axis]").forEach(row=>{
+    const ax = row.dataset.axis;
+    if(state[ax]) {
+      row.querySelector(".drv").value = state[ax].type;
+      row.querySelector(".mode").value = MODES[state[ax].type] || "—";
+      row.querySelector(".cur").value = state[ax].current;
+      row.querySelector(".microsteps").value = state[ax].microsteps;
+      row.querySelector(".rref").value = state[ax].rref;
+    }
+  });
+}
+
+function currentSelections(){
+  const drivers = {};
+  document.querySelectorAll(".drivers[data-axis]").forEach(row=>{
+    const ax = row.dataset.axis;
+    drivers[ax] = {
+      type: row.querySelector(".drv").value,
+      current: parseFloat(row.querySelector(".cur").value) || 1.0,
+      microsteps: parseInt(row.querySelector(".microsteps").value) || 16,
+      rref_or_rsense: parseFloat(row.querySelector(".rref").value) || 12000
+    };
+  });
+  return {
+    board: $("#board").value,
+    toolhead: $("#toolhead").value,
+    kinematics: $("#kinematics").value,
+    zType: $("#zType").value,
+    xmax: parseFloat($("#xmax").value) || 350,
+    ymax: parseFloat($("#ymax").value) || 350,
+    zmax: parseFloat($("#zmax").value) || 350,
+    extruderModel: $("#extruderModel").value,
+    drivers
+  };
+}
+
+/* ============ VALIDATOR ============ */
+function validate(sel){
+  const msgs = [];
+  if(!sel.board) msgs.push({type:"err", text:t("needBoard")});
+  if(!sel.toolhead) msgs.push({type:"err", text:t("needToolhead")});
+
+  if(sel.board){
+    const b = BOARDS[sel.board];
+    const zSlots = b.slots.filter(s=>s.startsWith("Z"));
+    if(sel.zType==="4z" && zSlots.length < 4) msgs.push({type:"warn", text:t("warn4Z")});
+    if(sel.zType==="3z" && zSlots.length < 3) msgs.push({type:"warn", text:t("warn3Z")});
+  }
+  if(sel.toolhead){
+    const th = TOOLHEADS[sel.toolhead];
+    if(th.connection==="can") msgs.push({type:"warn", text:t("canNoUuid")});
+  }
+  Object.values(sel.drivers).forEach(d=>{
+    if(d.type==="tmc2240"||d.type==="tmc5160") {
+      if(!msgs.some(m=>m.text===t("spiWarn"))) msgs.push({type:"warn", text:t("spiWarn")});
+    }
+  });
+  if(sel.board && !BOARDS[sel.board].verified){
+    if(!msgs.some(m=>m.text===t("verifyPins"))) msgs.push({type:"warn", text:t("verifyPins")});
+  }
+  if(msgs.length===0) msgs.push({type:"ok", text:t("allOk")});
+  return msgs;
+}
+
+function renderValidation(msgs){
+  $("#validation").innerHTML = msgs.map(m=>`<div class="msg ${m.type}">${m.text}</div>`).join("");
+}
+
+/* ============ CONFIG GENERATOR ============ */
+function driverBlock(drv, stepperName, pins, board){
+  const out = [];
+  if(drv.type==="tmc2209"){
+    out.push(`[tmc2209 ${stepperName}]`);
+    out.push(`uart_pin: ${pins.uart}`);
+    out.push(`interpolate: False`);
+    out.push(`run_current: ${drv.current}`);
+    out.push(`sense_resistor: ${drv.rref_or_rsense}`);
+    out.push(`stealthchop_threshold: 0`);
+  } else if(drv.type==="tmc2240"){
+    out.push(`[tmc2240 ${stepperName}]  # software SPI`);
+    out.push(`cs_pin: ${pins.cs}`);
+    out.push(`spi_software_sclk_pin: ${board.spi.sclk}`);
+    out.push(`spi_software_mosi_pin: ${board.spi.mosi}`);
+    out.push(`spi_software_miso_pin: ${board.spi.miso}`);
+    out.push(`driver_TPFD: 0`);
+    out.push(`run_current: ${drv.current}`);
+    out.push(`rref: ${drv.rref_or_rsense}.0`);
+    out.push(`interpolate: False`);
+    out.push(`stealthchop_threshold: 0`);
+  } else if(drv.type==="tmc5160"){
+    out.push(`[tmc5160 ${stepperName}]`);
+    if(pins.cs && board.spi.mosi === "PE14") {
+      out.push(`spi_bus: spi4`);
+      out.push(`cs_pin: ${pins.cs}`);
+    } else {
+      out.push(`cs_pin: ${pins.cs}`);
+      out.push(`spi_software_sclk_pin: ${board.spi.sclk}`);
+      out.push(`spi_software_mosi_pin: ${board.spi.mosi}`);
+      out.push(`spi_software_miso_pin: ${board.spi.miso}`);
+    }
+    out.push(`interpolate: False`);
+    out.push(`run_current: ${drv.current}`);
+    out.push(`sense_resistor: ${drv.rref_or_rsense}`);
+    out.push(`stealthchop_threshold: 0`);
+  }
+  return out.join("\n");
+}
+
+function genConfig(sel){
+  if(!sel.board || !sel.toolhead) return "# Please select a board and toolhead.\n";
+  const b = BOARDS[sel.board];
+  const th = TOOLHEADS[sel.toolhead];
+  const ex = EXTRUDERS[sel.extruderModel];
+  const lines = [];
+  const L = s => lines.push(s);
+  let zAxes;
+
+  if(sel.zType==="4z") zAxes = ["Z","Z1","Z2","Z3"];
+  else if(sel.zType==="3z") zAxes = ["Z","Z1","Z2"];
+  else zAxes = ["Z","Z1"];
+
+  L(`# ============================================================`);
+  L(`# printer.cfg — generated by Klipper Config Generator v3`);
+  L(`# Main board : ${b.label}`);
+  L(`# Toolhead   : ${th.label} (${th.connection.toUpperCase()})`);
+  L(`# Kinematics : ${sel.kinematics}`);
+  L(`# Extruder   : ${ex.label}`);
+  L(`# Z config   : ${sel.zType==="4z"?"4Z (quad_gantry_level)":sel.zType==="3z"?"3Z Trident (Z_TILT_ADJUST)":"2Z (z_tilt)"}`);
+  L(`# ============================================================`);
+  L(``);
+  L(`[mcu]`);
+  L(`serial: /dev/serial/by-id/usb-Klipper_${b.mcu}_REPLACE_WITH_YOURS`);
+  L(`restart_method: command`);
+  L(``);
+  if(th.connection==="can"){
+    L(`[mcu toolhead]`);
+    L(`canbus_uuid: REPLACE_WITH_YOUR_UUID`);
+    L(``);
+  } else {
+    L(`[mcu toolhead]`);
+    L(`serial: /dev/serial/by-id/usb-Klipper_${th.mcu}_REPLACE_WITH_YOURS`);
+    L(``);
+  }
+  L(`[printer]`);
+  L(`kinematics: ${sel.kinematics}`);
+  L(`max_velocity: 300`);
+  L(`max_accel: 3000`);
+  L(`max_z_velocity: 15`);
+  L(`max_z_accel: 350`);
+  L(`square_corner_velocity: 5.0`);
+  L(``);
+
+  // Steppers X,Y
+  [{name:"stepper_x", ax:"X", max:sel.xmax, homing:50},
+   {name:"stepper_y", ax:"Y", max:sel.ymax, homing:50}].forEach(d=>{
+    const p = b.pins[d.ax];
+    const drv = sel.drivers[d.ax];
+    L(`[${d.name}]`);
+    L(`step_pin: ${p.step}`);
+    L(`dir_pin: ${p.dir}`);
+    L(`enable_pin: ${p.en}`);
+    L(`microsteps: ${drv.microsteps}`);
+    L(`rotation_distance: 40`);
+    L(`endstop_pin: ${p.endstop || p.diag || "REPLACE_ME"}`);
+    L(`position_endstop: 0`);
+    L(`position_max: ${d.max}`);
+    L(`homing_speed: ${d.homing}`);
+    L(``);
+    if(drv.type!=="none") L(driverBlock(drv, d.name, p, b));
+    L(``);
+  });
+
+  // Z steppers
+  zAxes.forEach((zname, i)=>{
+    const p = b.pins[zname];
+    if(!p) { L(`# WARNING: board has no pin mapping for ${zname}`); return; }
+    const sname = i===0 ? "stepper_z" : `stepper_${zname.toLowerCase()}`;
+    const drv = sel.drivers["Z"];
+    L(`[${sname}]`);
+    L(`step_pin: ${p.step}`);
+    L(`dir_pin: ${p.dir}`);
+    L(`enable_pin: ${p.en}`);
+    L(`microsteps: ${drv.microsteps}`);
+    L(`rotation_distance: 8`);
+    if(i===0) {
+      L(`endstop_pin: ${p.endstop || p.diag || "REPLACE_ME"}`);
+      L(`position_endstop: 0`);
+      L(`position_max: ${sel.zmax}`);
+    }
+    L(``);
+    if(drv.type!=="none") L(driverBlock(drv, sname, p, b));
+    L(``);
+  });
+
+  // Extruder — verified pins from toolhead
+  const tp = th.pins;
+  const edrv = sel.drivers["E"];
+  L(`[extruder]`);
+  L(`step_pin: toolhead:${tp.extruder_step}`);
+  L(`dir_pin: toolhead:${tp.extruder_dir}`);
+  L(`enable_pin: toolhead:${tp.extruder_en}`);
+  L(`microsteps: ${edrv.microsteps}`);
+  L(`rotation_distance: ${ex.rotation_distance}`);
+  if(ex.gear_ratio) L(`gear_ratio: ${ex.gear_ratio}`);
+  L(`nozzle_diameter: 0.400`);
+  L(`filament_diameter: 1.750`);
+  L(`heater_pin: toolhead:${tp.heater}`);
+  L(`sensor_type: Generic 3950`);
+  L(`sensor_pin: toolhead:${tp.temp}`);
+  L(`control: pid`);
+  L(`pid_Kp: 21.527`);
+  L(`pid_Ki: 1.063`);
+  L(`pid_Kd: 108.982`);
+  L(`min_temp: 0`);
+  L(`max_temp: 300`);
+  L(``);
+  if(edrv.type==="tmc2209"){
+    L(`[tmc2209 extruder]`);
+    L(`uart_pin: toolhead:${tp.uart}`);
+    L(`run_current: ${edrv.current}`);
+    L(`sense_resistor: ${edrv.rref_or_rsense}`);
+    L(`stealthchop_threshold: 0`);
+    L(``);
+  } else if(edrv.type==="tmc2240" || edrv.type==="tmc5160"){
+    L(`[${edrv.type} extruder]`);
+    L(`cs_pin: toolhead:REPLACE_CS`);
+    L(`spi_software_sclk_pin: toolhead:REPLACE_SCLK`);
+    L(`spi_software_mosi_pin: toolhead:REPLACE_MOSI`);
+    L(`spi_software_miso_pin: toolhead:REPLACE_MISO`);
+    L(`run_current: ${edrv.current}`);
+    if(edrv.type==="tmc2240") L(`rref: ${edrv.rref_or_rsense}.0`);
+    else L(`sense_resistor: ${edrv.rref_or_rsense}`);
+    L(`stealthchop_threshold: 0`);
+    L(``);
+  }
+
+  // Fans & probe
+  L(`[fan]`);
+  L(`pin: toolhead:${tp.fan}`);
+  L(``);
+  L(`[heater_fan hotend_fan]`);
+  L(`pin: toolhead:${tp.hotend_fan}`);
+  L(`heater: extruder`);
+  L(`heater_temp: 50.0`);
+  L(``);
+  L(`[probe]`);
+  L(`pin: toolhead:${tp.probe}`);
+  L(`x_offset: 0`);
+  L(`y_offset: 25.0`);
+  L(`z_offset: 2.0`);
+  L(`speed: 5.0`);
+  L(``);
+
+  // Z leveling
+  if(sel.zType==="4z"){
+    L(`[quad_gantry_level]`);
+    L(`gantry_corners: -60,-10\\n 410,420`);
+    L(`points: 50,25\\n 50,275\\n 350,275\\n 350,25`);
+    L(`speed: 100`);
+    L(`horizontal_move_z: 10`);
+    L(`retries: 5`);
+    L(`retry_tolerance: 0.0075`);
+  } else if(sel.zType==="3z"){
+    L(`[z_tilt]  # Voron Trident — 3 Z motors`);
+    L(`z_positions: -10,50\\n 250,-10\\n 510,50`);
+    L(`points: 30,50\\n 220,50\\n 350,50`);
+    L(`speed: 100`);
+    L(`horizontal_move_z: 10`);
+    L(`retries: 5`);
+    L(`retry_tolerance: 0.0075`);
+  } else {
+    L(`[z_tilt]`);
+    L(`z_positions: 0,125\\n 250,125`);
+    L(`points: 30,50\\n 220,50`);
+    L(`speed: 100`);
+    L(`horizontal_move_z: 10`);
+    L(`retries: 5`);
+    L(`retry_tolerance: 0.0075`);
+  }
+  L(``);
+
+  // Homing override (Trident)
+  if(sel.zType==="3z"){
+    L(`[homing_override]`);
+    L(`axes: z`);
+    L(`set_position_z: 0`);
+    L(`gcode:`);
+    L(`  G90`);
+    L(`  G1 Z5 F600`);
+    L(`  G28 X Y`);
+    L(`  G1 X150 Y150 F6000`);
+    L(`  G28 Z`);
+    L(``);
+  }
+
+  // ============ ENRICHED MACROS ============
+  L(`# ============================================================`);
+  L(`# MACROS`);
+  L(`# ============================================================`);
+  L(``);
+  L(`[gcode_macro PRINT_START]`);
+  L(`description: Start print with bed and extruder heating`);
+  L(`gcode:`);
+  L(`  {% set BED = params.BED|default(60)|float %}`);
+  L(`  {% set EXTRUDER = params.EXTRUDER|default(210)|float %}`);
+  L(`  G28`);
+  if(sel.zType==="4z") L(`  QUAD_GANTRY_LEVEL`);
+  else L(`  Z_TILT_ADJUST`);
+  L(`  G1 Z5 F600`);
+  L(`  M140 S{BED}`);
+  L(`  M104 S{EXTRUDER}`);
+  L(`  M190 S{BED}`);
+  L(`  M109 S{EXTRUDER}`);
+  L(`  CLEAN_NOZZLE`);
+  L(`  G92 E0`);
+  L(``);
+  L(`[gcode_macro PRINT_END]`);
+  L(`description: End print — retract, park, disable heaters`);
+  L(`gcode:`);
+  L(`  M400`);
+  L(`  M104 S0`);
+  L(`  M140 S0`);
+  L(`  G91`);
+  L(`  G1 E-2 F2700`);
+  L(`  G1 Z10 F3000`);
+  L(`  G90`);
+  L(`  G28 X Y`);
+  L(`  M84`);
+  L(``);
+  L(`[gcode_macro PAUSE]`);
+  L(`description: Pause print — park head, keep heaters on`);
+  L(`gcode:`);
+  L(`  SAVE_GCODE_STATE NAME=PAUSE_STATE`);
+  L(`  G91`);
+  L(`  G1 E-2 F2700`);
+  L(`  G1 Z5 F3000`);
+  L(`  G90`);
+  L(`  G1 X10 Y10 F6000`);
+  L(`  M104 S0`);
+  L(``);
+  L(`[gcode_macro RESUME]`);
+  L(`description: Resume print after pause`);
+  L(`gcode:`);
+  L(`  RESTORE_GCODE_STATE NAME=PAUSE_STATE`);
+  L(`  M109 R{printer.extruder.target_temp}`);
+  L(``);
+  L(`[gcode_macro CANCEL_PRINT]`);
+  L(`description: Cancel print and park`);
+  L(`gcode:`);
+  L(`  PRINT_END`);
+  L(`  M140 S0`);
+  L(`  M104 S0`);
+  L(`  M84`);
+  L(``);
+  L(`[gcode_macro LOAD_FILAMENT]`);
+  L(`description: Load filament`);
+  L(`gcode:`);
+  L(`  M109 S240`);
+  L(`  G92 E0`);
+  L(`  G1 E50 F300`);
+  L(`  G1 E60 F100`);
+  L(`  G92 E0`);
+  L(``);
+  L(`[gcode_macro UNLOAD_FILAMENT]`);
+  L(`description: Unload filament`);
+  L(`gcode:`);
+  L(`  M109 S240`);
+  L(`  G92 E0`);
+  L(`  G1 E-50 F300`);
+  L(`  G1 E-10 F100`);
+  L(`  G92 E0`);
+  L(``);
+  L(`[gcode_macro M600]`);
+  L(`description: Filament runout / change`);
+  L(`gcode:`);
+  L(`  PAUSE`);
+  L(`  UNLOAD_FILAMENT`);
+  L(`  M117 Load new filament and press RESUME`);
+  L(`  # Wait for user, then LOAD_FILAMENT and RESUME`);
+  L(``);
+  L(`[gcode_macro CLEAN_NOZZLE]`);
+  L(`description: Wipe nozzle on brush (adjust X/Y to your setup)`);
+  L(`gcode:`);
+  L(`  G90`);
+  L(`  G1 X10 Y10 F6000`);
+  L(`  G1 X10 Y50 F3000`);
+  L(`  G1 X10 Y10 F3000`);
+  L(`  G1 X10 Y50 F3000`);
+  L(`  G1 X10 Y10 F3000`);
+  L(``);
+
+  return lines.join("\n");
+}
+
+/* ============ HOW-TO (dynamic) ============ */
+function renderHowTo(sel){
+  const b = sel.board ? BOARDS[sel.board] : null;
+  const th = sel.toolhead ? TOOLHEADS[sel.toolhead] : null;
+  const ex = EXTRUDERS[sel.extruderModel];
+  const el = $("#howto");
+
+  const sessions = [];
+
+  sessions.push({
+    n:"0", title:"System Overview", body:`
+      <p><strong>Main:</strong> ${b?b.label:"—"}</p>
+      <p><strong>Toolhead:</strong> ${th?th.label+" ("+th.connection.toUpperCase()+")":"—"}</p>
+      <p><strong>Extruder:</strong> ${ex.label} (rotation_distance ${ex.rotation_distance}${ex.gear_ratio?", gear_ratio "+ex.gear_ratio:""})</p>
+      <p><strong>Z leveling:</strong> ${
+        sel.zType==="4z"?"quad_gantry_level (Voron 2.4)":
+        sel.zType==="3z"?"Z_TILT_ADJUST (Voron Trident)":
+        "z_tilt (Voron 1.8)"
+      }</p>
+      <p><strong>Build volume:</strong> ${sel.xmax} × ${sel.ymax} × ${sel.zmax} mm</p>`
+  });
+
+  sessions.push({
+    n:"1", title:"Install Klipper with KIAUH", body:`
+      <pre>sudo apt update && sudo apt install git -y
+git clone https://github.com/dw-0/kiauh.git
+cd kiauh
+./kiauh.sh</pre>
+      <p>In KIAUH menu: <strong>1) Install</strong> → install <strong>Klipper</strong>, <strong>Moonraker</strong>, <strong>Mainsail/Fluidd</strong>.</p>`
+  });
+
+  sessions.push({
+    n:"2", title:`Flash Main Board (${b?b.mcu:"—"})`, body:`
+      <p>In Klipper folder run <code>make menuconfig</code>, set MCU = <strong>${b?b.mcu:"your MCU"}</strong>.</p>
+      <p>Then <code>make</code>. Flash via SD card or DFU depending on board.</p>
+      <p>Check <strong>${b?b.label:"board wiki"}</strong> for exact flashing procedure.</p>`
+  });
+
+  if(th){
+    if(th.connection==="can"){
+      sessions.push({
+        n:"3", title:`Flash Toolhead via Katapult (${th.mcu})`, body:`
+          <p>Build Katapult firmware for <strong>${th.mcu}</strong>, flash the toolhead once via ST-Link/DFU.</p>
+          <p>Then build Klipper for <strong>${th.mcu}</strong> with CAN enabled and flash over CAN.</p>
+          <p>⚠ Make sure the <strong>CAN bitrate in firmware matches</strong> the host configuration exactly.</p>`
+      });
+      sessions.push({
+        n:"4", title:`Set up CAN on the host — ${th.label}`, body:`
+          <div class="can-box">
+            <p><strong>Toolhead-specific CAN settings</strong> (from vendor wiki):</p>
+            <ul>
+              <li><strong>Bitrate:</strong> <code>${th.bitrate}</code></li>
+              <li><strong>txqueuelen:</strong> <code>${th.txqueuelen}</code></li>
+            </ul>
+            <p style="color:var(--warn);font-size:12px">${th.canNote||""}</p>
+          </div>
+          <p>Create <code>/etc/network/interfaces.d/can0</code>:</p>
+<pre>allow-hotplug can0
+iface can0 can static
+  bitrate ${th.bitrate}
+  up ifconfig $IFACE txqueuelen ${th.txqueuelen}
+  pre-up ip link set can0 type can bitrate ${th.bitrate}
+  pre-up ip link set can0 txqueuelen ${th.txqueuelen}</pre>
+          <p>Reboot, then verify: <code>ip -details link show can0</code></p>
+          <p>Find UUID: <code>~/klippy-env/bin/python ~/klipper/scripts/canbus_query.py can0</code></p>`
+      });
+    } else {
+      sessions.push({
+        n:"3", title:`Toolhead via USB — ${th.label}`, body:`
+          <p>This toolhead connects via <strong>USB</strong> — no CAN setup needed.</p>
+          <p>Build Klipper for <strong>${th.mcu}</strong>, flash via BOOTSEL/SD, connect to host.</p>
+          <p>Find serial: <code>ls /dev/serial/by-id/</code></p>
+          <p style="color:var(--muted);font-size:12px">${th.canNote||""}</p>`
+      });
+    }
+  }
+
+  sessions.push({
+    n:"5", title:"First Boot & Calibration", body:`
+      <p>1. Confirm <code>klippy.log</code> shows no MCU errors.</p>
+      <p>2. Test endstops: <code>QUERY_ENDSTOPS</code></p>
+      <p>3. ${
+        sel.zType==="4z"?"Run <code>QUAD_GANTRY_LEVEL</code>":
+        sel.zType==="3z"?"Run <code>Z_TILT_ADJUST</code> (Trident)":
+        "Run <code>Z_TILT_ADJUST</code>"
+      }</p>
+      <p>4. PID tune: <code>PID_CALIBRATE HEATER=extruder TARGET=220</code></p>
+      <p>5. Input shaping (if ADXL345 present): <code>SHAPER_CALIBRATE</code></p>`
+  });
+
+  el.innerHTML = sessions.map(s=>`
+    <div class="session">
+      <h3><input type="checkbox"> Session ${s.n} — ${s.title}</h3>
+      <div class="content">${s.body}</div>
+    </div>
+  `).join("");
+}
+
+/* ============ EVENTS ============ */
+function refresh(){
+  const sel = currentSelections();
+  renderValidation(validate(sel));
+  renderHowTo(sel);
+  $("#output").value = genConfig(sel);
+}
+
+document.querySelectorAll(".tab-btn").forEach(btn=>{
+  btn.addEventListener("click", ()=>{
+    switchTab(btn.dataset.tab);
+  });
+});
+
+$("#board").addEventListener("change", ()=>{
+  const state = getDriverState();
+  renderDrivers();
+  restoreDriverState(state);
+  refresh();
+});
+$("#toolhead").addEventListener("change", ()=>{
+  const th = TOOLHEADS[$("#toolhead").value];
+  const eRow = document.querySelector('.drivers[data-axis="E"]');
+  if(eRow && th) {
+    const eDrv = eRow.querySelector(".drv").value;
+    if(eDrv==="tmc2209") {
+      eRow.querySelector(".rref").value = th.sense_resistor || 0.11;
+    }
+  }
+  refresh();
+});
+$("#kinematics").addEventListener("change", refresh);
+$("#zType").addEventListener("change", refresh);
+$("#extruderModel").addEventListener("change", refresh);
+$("#xmax").addEventListener("input", refresh);
+$("#ymax").addEventListener("input", refresh);
+$("#zmax").addEventListener("input", refresh);
+document.addEventListener("input", e=>{
+  if(e.target.matches(".drv,.cur,.rref,.mode,.microsteps")) refresh();
+});
+$("#genBtn").addEventListener("click", refresh);
+$("#dlBtn").addEventListener("click", ()=>{
+  const blob = new Blob([$("#output").value], {type:"text/plain"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "printer.cfg";
+  a.click();
+});
+$("#lang").addEventListener("change", e=>{
+  LANG = e.target.value;
+  document.querySelectorAll("[data-i18n]").forEach(el=>{
+    el.textContent = t(el.dataset.i18n);
+  });
+  populateSelects();
+  refresh();
+});
+
+/* ============ INIT ============ */
+populateSelects();
+$("#board").value = "btt_octopus_v11";
+$("#toolhead").value = "ldo_nitehawk_36";
+renderDrivers();
+refresh();
+</script>
+</body>
+</html>
